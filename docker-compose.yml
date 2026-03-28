@@ -1,0 +1,42 @@
+services:
+  hermes:
+    build: .
+    container_name: hermes-agent
+    restart: always
+    environment:
+      # Terminal backend - local is simpler, no Docker-in-Docker
+      - TERMINAL_ENV=local
+      # Add any other env vars from .env file
+    env_file:
+      - .env
+    volumes:
+      # Named volume for persistence
+      - hermes_data:/home/hermes/.hermes
+      # Mount for sessions/skills if needed outside container
+      - ./data:/home/hermes/data:rw
+    # Gateway mode doesn't need stdin/tty
+    # CLI mode would need: stdin_open: true, tty: true
+    healthcheck:
+      test: ["CMD", "hermes", "doctor"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    # Resource limits (adjust based on CX22/CX32)
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  hermes_data:
+    driver: local

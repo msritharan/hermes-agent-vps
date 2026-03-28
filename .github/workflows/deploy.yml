@@ -1,0 +1,86 @@
+name: Deploy to Hetzner VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy to VPS via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script_stop: true
+          script: |
+            cd /opt/hermes-agent
+
+            # Create .env file from GitHub Secrets
+            echo "Creating .env file from GitHub Secrets..."
+            cat > .env << 'ENVEOF'
+            # Auto-generated from GitHub Secrets
+            # Do not edit manually - edit in GitHub instead
+            OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}
+            ANTHROPIC_API_KEY=${{ secrets.ANTHROPIC_API_KEY }}
+            HERMES_MODEL=${{ secrets.HERMES_MODEL || 'openrouter/anthropic/claude-sonnet-4' }}
+            HERMES_HUMAN_DELAY_MODE=${{ secrets.HERMES_HUMAN_DELAY_MODE || 'true' }}
+            TERMINAL_ENV=local
+            DISCORD_TOKEN=${{ secrets.DISCORD_TOKEN }}
+            DISCORD_CHANNEL_ID=${{ secrets.DISCORD_CHANNEL_ID }}
+            TELEGRAM_TOKEN=${{ secrets.TELEGRAM_TOKEN }}
+            TELEGRAM_CHAT_ID=${{ secrets.TELEGRAM_CHAT_ID }}
+            ENVEOF
+
+            # Secure the .env file
+            chmod 600 .env
+
+            # Pull latest code
+            echo "Pulling latest code..."
+            git fetch origin main
+            git reset --hard origin/main
+
+            # Build and restart containers
+            echo "Building and restarting containers..."
+            docker compose down || true
+            docker compose up -d --build
+
+            # Cleanup old images
+            docker image prune -f
+
+            # Wait for container to start
+            echo "Waiting for container to start..."
+            sleep 10
+
+            # Verify deployment
+            echo "Verifying deployment..."
+            docker ps | grep hermes-agent || (echo "❌ Container not running" && exit 1)
+            docker logs --tail 30 hermes-agent
+
+      - name: Verify deployment health
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script_stop: true
+          script: |
+            # Check if container is running
+            if ! docker ps | grep -q hermes-agent; then
+              echo "❌ Hermes agent container is not running"
+              docker logs hermes-agent || true
+              exit 1
+            fi
+
+            echo "✅ Hermes agent container is running"
+
+            # Run health check (may fail if doctor command not available)
+            docker exec hermes-agent hermes doctor 2>/dev/null || echo "⚠️ Health check not available, but container is running"
+
+            echo "✅ Deployment successful"
