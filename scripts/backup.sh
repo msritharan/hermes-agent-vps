@@ -3,12 +3,12 @@ set -e
 
 # =============================================================================
 # Hermes Agent Backup Script
-# Backs up the hermes-agent data volume to Google Drive using rclone
+# Backs up the hermes-agent data volume to Cloudflare R2 using rclone
 # =============================================================================
 
 # Configuration
 BACKUP_NAME="hermes-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
-REMOTE="${RCLONE_REMOTE:-gdrive}"
+REMOTE="${RCLONE_REMOTE:-r2}"
 REMOTE_PATH="${REMOTE_BACKUP_PATH:-hermes-backups}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-30}"
 LOCAL_BACKUP_DIR="${LOCAL_BACKUP_DIR:-/tmp/hermes-backups}"
@@ -97,8 +97,8 @@ fi
 BACKUP_SIZE=$(du -h "$LOCAL_BACKUP_DIR/$BACKUP_NAME" | cut -f1)
 log_info "Backup created: $BACKUP_SIZE"
 
-# Upload to Google Drive
-log_info "Uploading to Google Drive ($REMOTE:$REMOTE_PATH)..."
+# Upload to R2
+log_info "Uploading to R2 ($REMOTE:$REMOTE_PATH)..."
 if rclone copy "$LOCAL_BACKUP_DIR/$BACKUP_NAME" "$REMOTE:$REMOTE_PATH/"; then
     log_info "Upload complete"
 else
@@ -117,7 +117,7 @@ rclone delete "$REMOTE:$REMOTE_PATH/" --min-age "${RETENTION_DAYS}d" --include "
 }
 
 # List current backups
-log_info "Current backups on Google Drive:"
+log_info "Current backups on R2:"
 rclone ls "$REMOTE:$REMOTE_PATH/" | sort || log_warn "Could not list backups"
 
 log_info "✅ Backup complete: $BACKUP_NAME ($BACKUP_SIZE)"

@@ -85,6 +85,27 @@ if [ -f "$INSTALL_DIR/scripts/restore.sh" ]; then
     echo "  - Installed: hermes-restore"
 fi
 
+# Setup rclone for R2 if credentials file exists
+if [ -f "/root/r2-credentials.env" ]; then
+    echo ""
+    echo "[Optional] Configuring rclone for Cloudflare R2..."
+    source /root/r2-credentials.env
+
+    # Create rclone config for R2
+    mkdir -p /root/.config/rclone
+    cat > /root/.config/rclone/rclone.conf << EOF
+[r2]
+type = s3
+provider = Cloudflare
+access_key_id = ${R2_ACCESS_KEY_ID}
+secret_access_key = ${R2_SECRET_ACCESS_KEY}
+endpoint = ${R2_ENDPOINT}
+acl = private
+EOF
+    echo "  - rclone configured for R2 remote 'r2'"
+    echo "  - Bucket: ${R2_BUCKET:-hermes-backups}"
+fi
+
 # Setup firewall (ufw)
 echo "[8/8] Configuring firewall..."
 if command -v ufw &> /dev/null; then
@@ -105,12 +126,13 @@ echo "=========================================="
 echo ""
 echo "Next steps:"
 echo ""
-echo "1. Configure rclone for Google Drive backups:"
-echo "   rclone config"
-echo "   - Select 'n' for new remote"
-echo "   - Name: gdrive"
-echo "   - Storage: drive"
-echo "   - Use auto config (OAuth)"
+echo "1. Configure rclone for Cloudflare R2 backups:"
+echo "   Create /root/r2-credentials.env with:"
+echo "     R2_ACCESS_KEY_ID=your_access_key"
+echo "     R2_SECRET_ACCESS_KEY=your_secret_key"
+echo "     R2_ENDPOINT=https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com"
+echo "     R2_BUCKET=hermes-backups"
+echo "   Then run: rclone config (or re-run this script)"
 echo ""
 echo "2. Add GitHub Secrets (in your repo settings):"
 echo "   - VPS_HOST: $(curl -s ifconfig.me 2>/dev/null || echo 'your-server-ip')"

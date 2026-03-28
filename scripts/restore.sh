@@ -3,11 +3,11 @@ set -e
 
 # =============================================================================
 # Hermes Agent Restore Script
-# Restores hermes-agent data from a Google Drive backup
+# Restores hermes-agent data from a Cloudflare R2 backup
 # =============================================================================
 
 # Configuration
-REMOTE="${RCLONE_REMOTE:-gdrive}"
+REMOTE="${RCLONE_REMOTE:-r2}"
 REMOTE_PATH="${REMOTE_BACKUP_PATH:-hermes-backups}"
 LOCAL_BACKUP_DIR="${LOCAL_BACKUP_DIR:-/tmp/hermes-backups}"
 VOLUME_NAME="${HERMES_VOLUME:-hermes-agent_hermes_data}"
@@ -43,9 +43,9 @@ fi
 
 BACKUP_NAME="$1"
 
-# Check if backup exists on Google Drive
+# Check if backup exists on R2
 if ! rclone ls "$REMOTE:$REMOTE_PATH/" | grep -q "$BACKUP_NAME"; then
-    log_error "Backup '$BACKUP_NAME' not found on Google Drive"
+    log_error "Backup '$BACKUP_NAME' not found on R2"
     echo ""
     echo "Available backups:"
     rclone ls "$REMOTE:$REMOTE_PATH/" | sort
@@ -53,7 +53,7 @@ if ! rclone ls "$REMOTE:$REMOTE_PATH/" | grep -q "$BACKUP_NAME"; then
 fi
 
 # Download backup
-log_info "Downloading backup from Google Drive..."
+log_info "Downloading backup from R2..."
 mkdir -p "$LOCAL_BACKUP_DIR"
 
 rclone copy "$REMOTE:$REMOTE_PATH/$BACKUP_NAME" "$LOCAL_BACKUP_DIR/" || {
