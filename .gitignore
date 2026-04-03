@@ -1,1 +1,25 @@
+# Environment files (secrets)
+.env
+
+# Persistent data
+data/
+
+# Docker artifacts
+*.tar
+.docker/
+
+# IDE files
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Claude artifacts
 .claude
+
+# Sisyphus agent
+.sisyphus/
